@@ -60,14 +60,13 @@ stores both file paths, the photo-window rectangles, and the transparent
 edge-band widths. **It is generated — don't edit it by hand.** Regenerate with:
 
 ```powershell
-python scripts/generate-frame-manifest.py
+node scripts/generate-frame-manifest.mjs
 ```
 
-(needs Python + Pillow + scipy + numpy). The script detects the windows from
+(needs Node + sharp). The script detects the windows from
 each PNG's alpha channel. If Chloe adds or re-exports a frame: drop the PNGs
 into `public/frames/single|print/`, add the filename pair to the `THEMES` table
-at the top of the script, rerun it, and commit both. (There's also a `.mjs`
-variant of the generator in `scripts/`.)
+at the top of the script, rerun it, and commit both.
 
 ### Filename traps (verified visually — don't "fix" these)
 
