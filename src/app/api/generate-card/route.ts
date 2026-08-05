@@ -10,20 +10,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid card request." }, { status: 400 });
   }
 
-  const result = await generateCard(parsed.data);
+  const card = await generateCard(parsed.data);
   const cardId = crypto.randomUUID();
 
-  return NextResponse.json({
-    card: result.card,
-    cardId,
-  }, {
-    headers: {
-      "X-Card-Generation-Id": cardId,
-      "X-Card-Generation-Source": result.source,
-      "X-Card-Generation-Model": result.model,
-      "X-Card-Generation-Duration-Ms": String(result.durationMs),
-      "X-Card-Estimated-Input-Tokens": String(result.estimatedInputTokens),
-      "X-Card-Estimated-Output-Tokens": String(result.estimatedOutputTokens),
-    },
-  });
+  return NextResponse.json({ card, cardId });
 }

@@ -8,18 +8,6 @@ import { cardSchema, raritySchema, type CardIdentity, type CardRequest } from "@
 import { createFallbackCard } from "@/lib/fallback-card";
 import { gettysburgTheme } from "@/lib/themes";
 
-type GenerationSource = "openai" | "fallback";
-
-export interface CardGenerationResult {
-  card: CardIdentity;
-  source: GenerationSource;
-  model: string;
-  durationMs: number;
-  estimatedInputTokens: number;
-  estimatedOutputTokens: number;
-  error?: string;
-}
-
 const CARD_IDENTITY_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -71,10 +59,6 @@ const aiCardContentSchema = z.object({
   specialAbility: z.string().min(3).max(34),
   colorTheme: z.enum(cardTemplateIds),
 });
-
-function estimateTokens(text: string) {
-  return Math.ceil(text.length / 4);
-}
 
 function buildSystemPrompt() {
   return [
@@ -158,34 +142,6 @@ function extractOutputText(responseBody: unknown) {
   return null;
 }
 
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return "Unknown generation error.";
-}
-
-function createFallbackResult(
-  input: CardRequest,
-  startedAt: number,
-  model: string,
-  error?: string,
-): CardGenerationResult {
-  const card = createFallbackCard(input);
-  const outputText = JSON.stringify(card);
-
-  return {
-    card,
-    source: "fallback",
-    model,
-    durationMs: Date.now() - startedAt,
-    estimatedInputTokens: estimateTokens(JSON.stringify(input)),
-    estimatedOutputTokens: estimateTokens(outputText),
-    error,
-  };
-}
-
 function normalizeGeneratedCard(input: CardRequest, generated: unknown): CardIdentity {
   const parsed = aiCardContentSchema.parse(generated);
   const selectedTraits = parsed.traits.map((trait) => trait.name);
@@ -209,18 +165,12 @@ function normalizeGeneratedCard(input: CardRequest, generated: unknown): CardIde
   });
 }
 
-export async function generateCard(input: CardRequest): Promise<CardGenerationResult> {
-  const startedAt = Date.now();
+export async function generateCard(input: CardRequest): Promise<CardIdentity> {
   const model = process.env.OPENAI_MODEL ?? "gpt-5-mini";
   const apiKey = process.env.OPENAI_API_KEY;
 
   if (!apiKey) {
-    return createFallbackResult(
-      input,
-      startedAt,
-      "local-fallback",
-      "OPENAI_API_KEY is not configured.",
-    );
+    return createFallbackCard(input);
   }
 
   const systemPrompt = buildSystemPrompt();
@@ -267,22 +217,8 @@ export async function generateCard(input: CardRequest): Promise<CardGenerationRe
     }
 
     const generated: unknown = JSON.parse(outputText);
-    const card = normalizeGeneratedCard(input, generated);
-
-    return {
-      card,
-      source: "openai",
-      model,
-      durationMs: Date.now() - startedAt,
-      estimatedInputTokens: estimateTokens(`${systemPrompt}\n${userPrompt}`),
-      estimatedOutputTokens: estimateTokens(outputText),
-    };
-  } catch (error) {
-    return createFallbackResult(
-      input,
-      startedAt,
-      "local-fallback",
-      getErrorMessage(error),
-    );
+    return normalizeGeneratedCard(input, generated);
+  } catch {
+    return createFallbackCard(input);
   }
 }
