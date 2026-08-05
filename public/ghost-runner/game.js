@@ -84,6 +84,10 @@ bgVideo.loop = true;
 bgVideo.muted = true;
 bgVideo.playsInline = true;
 bgVideo.load();
+// Warm the muted, looping start-screen video as soon as possible so its
+// readyState reaches 2 before the first painted frame (avoids the solid
+// #16213e fallback flashing on load / new game).
+bgVideo.play().catch(function() {});
 bgVideo.addEventListener("ended", function() { bgVideo.currentTime = 0; bgVideo.play(); });
 
 // background video for gameplay
@@ -95,11 +99,13 @@ lvl2BgVideo.loop = true;
 lvl2BgVideo.muted = true;
 lvl2BgVideo.playsInline = true;
 lvl2BgVideo.load();
+lvl2BgVideo.play().catch(function() {});
 gameBgVideo.src = "Assets/game_background.mp4";
 gameBgVideo.loop = true;
 gameBgVideo.muted = true;
 gameBgVideo.playsInline = true;
 gameBgVideo.load();
+gameBgVideo.play().catch(function() {});
 gameBgVideo.addEventListener("ended", function() { gameBgVideo.currentTime = 0; gameBgVideo.play(); });
 
 // gifData stores: { frames: [{cropped canvas}], delays, currentFrame, lastTime }
@@ -1083,7 +1089,9 @@ function resetGame() {
   gameBgVideo.pause();
   gameBgVideo.currentTime = 0;
   startMusic.play().catch(function(e) {});
-  bgVideo.currentTime = 0;
+  // Don't seek bgVideo back to 0 here: the seek can briefly drop its
+  // readyState below 2, making drawStartScreen paint the #16213e fallback for
+  // a frame on new-game. It is looping and muted, so just resume it.
   bgVideo.play().catch(function(e) {});
   spawnObstacle();
 }
@@ -1250,7 +1258,11 @@ function drawCameraHUD() {
   ctx.restore();
 }
 
-loadAssets().then(function() {
-  spawnObstacle();
-  gameLoop();
-});
+// Start the render loop immediately so the start screen paints on the first
+// frame instead of sitting on the CSS #16213e backdrop while the GIFs download.
+// The start screen draws no GIF sprites, and gameplay is only reachable through
+// the instructions screen, so the assets finish loading before anything needs
+// them.
+spawnObstacle();
+gameLoop();
+loadAssets();

@@ -15,8 +15,9 @@ the printer:
 
 1. `src/components/PhotoCollage.tsx` renders the guest's strip on a
    `600 × 1800` canvas (`STRIP_W`/`STRIP_H`) — that's a 2×6 at ~290 px/in.
-2. When the guest hits Print, `composeForPrint()` places **two copies** of that
-   strip onto a single **`1200 × 1800`** canvas (exactly a 4×6 portrait sheet)
+2. When the guest hits Print, `composePlainPrintSheet()` (in
+   `src/lib/photo-collage/canvas.ts`) places **two copies** of that strip onto a
+   single **`1200 × 1800`** canvas (exactly a 4×6 portrait sheet)
    and posts it to `/api/collage/print`.
 3. The print route writes that PNG and calls `print-card.ps1` with
    `Mode = DoubleStrip4x6`. The script cover-fills the whole 4×6 page with the
@@ -33,7 +34,7 @@ the sheet's exact horizontal centre with a near-zero-width kerf. Naively
 centring the strips produced strips with **no coloured border on the inner
 (cut) edge** — the border was too thin and sat right under the blade.
 
-`composeForPrint()` compensates by scaling each strip **uniformly** (no
+`composePlainPrintSheet()` compensates by scaling each strip **uniformly** (no
 distortion) and placing it inside its own 600-px half with independent margins:
 
 ```
@@ -46,8 +47,8 @@ inner-heavy; 40/18 matched). The full investigation — ruler sheets, direct-pri
 isolation, the empirical `OUTER ≈ INNER + 22px` relationship — is in
 [`docs/collage-print-cut-calibration.md`](collage-print-cut-calibration.md).
 
-These are the two knobs in `composeForPrint`. If the inner border drifts thinner
-than the outer on a particular machine, raise `INNER_MARGIN` (or widen the
+These are the two knobs in `composePlainPrintSheet`. If the inner border drifts
+thinner than the outer on a particular machine, raise `INNER_MARGIN` (or widen the
 `OUTER − INNER` gap); `OUTER_MARGIN` sets overall frame thickness. After
 changing them you must **rebuild and hard-refresh** before reprinting — see
 [The deploy gotcha](#the-deploy-gotcha).

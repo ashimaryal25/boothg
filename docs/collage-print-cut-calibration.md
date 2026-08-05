@@ -1,6 +1,6 @@
 # Collage strip print — inner/outer border calibration
 
-_Investigation + fix, 2026-07-21. Touches `src/components/PhotoCollage.tsx` (`composeForPrint`)._
+_Investigation + fix, 2026-07-21. Touches `src/lib/photo-collage/canvas.ts` (`composePlainPrintSheet`)._
 
 ## Symptom
 
@@ -15,7 +15,7 @@ round). Reprinting and relaunching didn't change it.
 - `renderStrip` always draws a **600×1800** strip canvas (a 2×6 at ~290 px/in),
   regardless of 2/3/4 shots — the slot count only repacks the middle photo band
   (`slotPhotoHeight`). Footer, frame and dimensions are constant.
-- `composeForPrint` places **two copies** of that strip onto a **1200×1800** (4×6)
+- `composePlainPrintSheet` places **two copies** of that strip onto a **1200×1800** (4×6)
   sheet and posts it to `/api/collage/print`, which prints via
   `scripts/print-card.ps1` in `DoubleStrip4x6` mode to the `DS-RX1-Strips` queue
   (the queue whose per-user DevMode has the 2-inch cut enabled).
@@ -57,7 +57,7 @@ round). Reprinting and relaunching didn't change it.
 
 ## The fix
 
-In `composeForPrint`, each strip is scaled **uniformly** (no distortion — photos
+In `composePlainPrintSheet`, each strip is scaled **uniformly** (no distortion — photos
 keep their proportions and sharpness) and placed with independent, tunable
 margins inside its 600-px half of the sheet, background filling every edge:
 

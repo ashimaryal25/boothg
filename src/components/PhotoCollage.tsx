@@ -32,15 +32,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { captureDevPhoto, isDevCamera } from "@/lib/dev-camera";
 import { findFrame, framesForCount } from "@/data/frame-themes";
+import { useMirrorRelay } from "@/hooks/use-mirror-relay";
+import { useStickerGestures } from "@/hooks/use-sticker-gestures";
 import {
-  ACCENT,
   CROP_ZOOM,
   DEFAULT_STRIP_COLOR,
-  EMOJI_STICKER_SIZE,
   IMAGE_STICKERS,
-  IMAGE_STICKER_SIZE,
   SKY,
   STRIP_GAP,
   STRIP_H,
@@ -98,10 +96,6 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
   const stickerImgsRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [stickerImgsReady, setStickerImgsReady] = useState(false);
 
-  const lastRelayIdRef = useRef(0);
-  const activePointersRef = useRef<Map<number, {x: number, y: number}>>(new Map());
-  const pinchRef = useRef<{ id: number; startDist: number; startSize: number } | null>(null);
-  const captureResolversRef = useRef(new Map<string, (photo: string | null) => void>());
   const photosRef = useRef<HTMLCanvasElement[]>([]);
   // Incremented on every capture-session run so a stale/overlapping async loop
   // (StrictMode re-invoke, or re-entering the camera from Decorate) can detect
@@ -113,14 +107,8 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
   // is done only when one of its inputs changes and then blitted on each frame.
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderRafRef = useRef<number | null>(null);
-  // Live sticker positions during a gesture. Dragging writes here instead of to
-  // React state (see onPointerMove), so `stickers` is the committed value.
-  const stickersRef = useRef<Sticker[]>([]);
-  const gestureDirtyRef = useRef(false);
   const brandImgRef = useRef<HTMLImageElement | null>(null);
   const stripQrImgRef = useRef<HTMLImageElement | null>(null);
-  const dragRef = useRef<{ id: number; dx: number; dy: number } | null>(null);
-  const paletteDragRef = useRef<PaletteDrag | null>(null);
 
   // Held in a ref: the parent passes an inline arrow, so depending on it
   // directly would restart the capture session on every parent render.
@@ -174,67 +162,7 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
   }, []);
 
   // --- Camera relay ---------------------------------------------------------
-  const sendToMirror = useCallback((message: Record<string, unknown>) => {
-    void fetch("/api/mirror", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "mirror", ...message }),
-    }).catch(() => {});
-  }, []);
-
-  const stopCamera = useCallback(() => {
-    sendToMirror({ type: "countdown", value: 0 });
-  }, [sendToMirror]);
-
-  const requestMirrorPhoto = useCallback(() => new Promise<string | null>((resolve) => {
-    // Laptop testing: capture straight from the shared stream instead of asking
-    // the mirror window, which isn't running.
-    if (isDevCamera()) {
-      resolve(captureDevPhoto());
-      return;
-    }
-
-    const requestId = crypto.randomUUID();
-    const timeout = window.setTimeout(() => {
-      captureResolversRef.current.delete(requestId);
-      resolve(null);
-    }, 5000);
-
-    captureResolversRef.current.set(requestId, (photo) => {
-      window.clearTimeout(timeout);
-      captureResolversRef.current.delete(requestId);
-      resolve(photo);
-    });
-    sendToMirror({ type: "capture-request", requestId });
-  }), [sendToMirror]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const captureResolvers = captureResolversRef.current;
-
-    const poll = async () => {
-      try {
-        const response = await fetch(`/api/mirror?role=kiosk&since=${lastRelayIdRef.current}`, { cache: "no-store" });
-        const data = (await response.json()) as { events?: Array<Record<string, unknown> & { id?: number }> };
-        for (const event of data.events ?? []) {
-          lastRelayIdRef.current = Math.max(lastRelayIdRef.current, event.id ?? 0);
-          if (event.type === "captured-photo" && typeof event.requestId === "string" && typeof event.dataUrl === "string") {
-            captureResolversRef.current.get(event.requestId)?.(event.dataUrl);
-          }
-        }
-      } catch {}
-
-      if (!cancelled) window.setTimeout(poll, 200);
-    };
-
-    void poll();
-    return () => {
-      cancelled = true;
-      captureResolvers.forEach((resolve) => resolve(null));
-      captureResolvers.clear();
-      stopCamera();
-    };
-  }, [stopCamera]);
+  const { sendToMirror, stopCamera, requestMirrorPhoto } = useMirrorRelay();
 
   /** Clear the shot state. Called from handlers (not the effect) so we never
    *  setState synchronously inside an effect body. */
@@ -536,6 +464,26 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
     });
   }, [composite]);
 
+  // --- Sticker gestures (drag / pinch / palette) ----------------------------
+  // Extracted to src/hooks/use-sticker-gestures.ts; this hook must be called
+  // after scheduleComposite (it takes it as an argument) and before the render
+  // effects below that read stickersRef.
+  const {
+    stickersRef,
+    gestureDirtyRef,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    startPaletteDrag,
+    movePaletteDrag,
+    finishPaletteDrag,
+  } = useStickerGestures({
+    decorCanvasRef,
+    scheduleComposite,
+    setStickers,
+    setPaletteDrag,
+  });
+
   // Rebuild the base whenever one of its inputs changes. Deliberately NOT
   // dependent on `stickers`: moving a sticker must never trigger this pass.
   useEffect(() => {
@@ -566,186 +514,6 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
       }
     };
   }, [view]);
-
-  // --- Sticker dragging on the canvas ---------------------------------------
-  const canvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return {
-      x: ((e.clientX - box.left) / box.width) * STRIP_W,
-      y: ((e.clientY - box.top) / box.height) * STRIP_H,
-    };
-  };
-
-  /** Capture is best-effort: a pointer can already be gone (or synthetic). */
-  const capturePointer = (el: HTMLElement, pointerId: number) => {
-    try {
-      el.setPointerCapture(pointerId);
-    } catch {}
-  };
-
-  const releasePointer = (el: HTMLElement, pointerId: number) => {
-    try {
-      if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
-    } catch {}
-  };
-
-  /** Apply a gesture edit to the live list and queue one repaint. */
-  const updateActiveSticker = (id: number, patch: Partial<Sticker>) => {
-    stickersRef.current = stickersRef.current.map((s) =>
-      s.id === id ? { ...s, ...patch } : s,
-    );
-    gestureDirtyRef.current = true;
-    scheduleComposite();
-  };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const p = canvasCoords(e);
-    activePointersRef.current.set(e.pointerId, p);
-    const live = stickersRef.current;
-
-    if (activePointersRef.current.size === 1) {
-      for (let i = live.length - 1; i >= 0; i--) {
-        const s = live[i];
-        if (Math.hypot(p.x - s.x, p.y - s.y) < s.size / 1.2) {
-          dragRef.current = { id: s.id, dx: p.x - s.x, dy: p.y - s.y };
-          capturePointer(e.currentTarget, e.pointerId);
-          break;
-        }
-      }
-    } else if (activePointersRef.current.size === 2 && dragRef.current) {
-      const pts = Array.from(activePointersRef.current.values());
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const activeSticker = live.find((s) => s.id === dragRef.current!.id);
-      // A zero start distance would scale by Infinity/NaN on the first move.
-      if (activeSticker && dist > 0) {
-        pinchRef.current = { id: activeSticker.id, startDist: dist, startSize: activeSticker.size };
-        // Capture the second finger too, so sliding it past the canvas edge
-        // mid-pinch doesn't fire pointerout and silently cancel the zoom.
-        capturePointer(e.currentTarget, e.pointerId);
-      }
-    }
-  };
-
-  // Sticker moves are written to `stickersRef` and repainted directly, NOT
-  // pushed through setStickers; the committed list is updated once, on pointer up.
-  //
-  // This is what took the booth down on zoom. The pinch branch used to queue
-  //
-  //   setStickers(prev => prev.map(s => s.id === pinchRef.current!.id ? ... ))
-  //
-  // once per pointer sample. React does not run that updater when it is queued —
-  // it replays it during the next render. Lifting a finger sets pinchRef.current
-  // to null first, so the last queued updater dereferenced null *inside render*:
-  // "TypeError: Cannot read properties of null (reading 'id')". An error thrown
-  // in render escapes to Next's global error boundary and replaces the whole app
-  // with its "This page couldn't load" screen — which is the crash page guests
-  // were seeing, not a browser/GPU crash.
-  //
-  // A ref holds the live value at the moment it is read, so there is no stale
-  // dereference to make. Dragging never hit this because pointer up nulls
-  // dragRef only after the queue has drained on a one-finger gesture.
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const p = canvasCoords(e);
-    if (activePointersRef.current.has(e.pointerId)) {
-      activePointersRef.current.set(e.pointerId, p);
-    }
-
-    if (activePointersRef.current.size >= 2 && pinchRef.current) {
-      const pts = Array.from(activePointersRef.current.values());
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      const newSize = Math.max(
-        20,
-        Math.min(600, pinchRef.current.startSize * (dist / pinchRef.current.startDist)),
-      );
-      if (Number.isFinite(newSize)) {
-        updateActiveSticker(pinchRef.current.id, { size: newSize });
-      }
-    } else if (activePointersRef.current.size === 1 && dragRef.current) {
-      updateActiveSticker(dragRef.current.id, {
-        x: p.x - dragRef.current.dx,
-        y: p.y - dragRef.current.dy,
-      });
-    }
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    activePointersRef.current.delete(e.pointerId);
-    // Guarded release: only the finger that grabbed the sticker was captured, so
-    // the old unconditional releasePointerCapture threw NotFoundError when the
-    // *second* finger of a pinch was the last one lifted — a second route to the
-    // same crash screen.
-    releasePointer(e.currentTarget, e.pointerId);
-    if (activePointersRef.current.size < 2) {
-      pinchRef.current = null;
-    }
-    if (activePointersRef.current.size === 0) {
-      dragRef.current = null;
-      // Publish the gesture result once it is over, so print/export and the rest
-      // of the UI see the final position and size.
-      if (gestureDirtyRef.current) {
-        gestureDirtyRef.current = false;
-        setStickers(stickersRef.current);
-      }
-    }
-  };
-
-  const startPaletteDrag = (
-    emoji: string,
-    src: string | undefined,
-    e: React.PointerEvent<HTMLButtonElement>,
-  ) => {
-    e.preventDefault();
-    const nextDrag = { emoji, src, x: e.clientX, y: e.clientY };
-    paletteDragRef.current = nextDrag;
-    setPaletteDrag(nextDrag);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const movePaletteDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!paletteDragRef.current) return;
-    const nextDrag = {
-      ...paletteDragRef.current,
-      x: e.clientX,
-      y: e.clientY,
-    };
-    paletteDragRef.current = nextDrag;
-    setPaletteDrag(nextDrag);
-  };
-
-  const finishPaletteDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const activeDrag = paletteDragRef.current;
-    paletteDragRef.current = null;
-    setPaletteDrag(null);
-
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (!activeDrag || !decorCanvasRef.current) return;
-
-    const box = decorCanvasRef.current.getBoundingClientRect();
-    const droppedOnStrip =
-      e.clientX >= box.left &&
-      e.clientX <= box.right &&
-      e.clientY >= box.top &&
-      e.clientY <= box.bottom;
-
-    if (!droppedOnStrip) return;
-
-    const size = activeDrag.src ? IMAGE_STICKER_SIZE : EMOJI_STICKER_SIZE;
-    const x = ((e.clientX - box.left) / box.width) * STRIP_W;
-    const y = ((e.clientY - box.top) / box.height) * STRIP_H;
-    setStickers((previous) => [
-      ...previous,
-      {
-        id: Date.now() + Math.random(),
-        emoji: activeDrag.emoji,
-        src: activeDrag.src,
-        x: Math.min(STRIP_W - size / 2, Math.max(size / 2, x)),
-        y: Math.min(STRIP_H - size / 2, Math.max(size / 2, y)),
-        size,
-      },
-    ]);
-  };
 
   const goFinal = () => {
     const canvas = decorCanvasRef.current;
