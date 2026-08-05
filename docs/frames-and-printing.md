@@ -81,7 +81,7 @@ show through its transparent windows. Stickers go on top of the art.
 `handlePrint` picks the path:
 `activeFrame ? composeFramePrintSheet(...) : composePlainPrintSheet(...)`.
 
-`src/data/frame-themes.ts` is the manifest: for every `{theme, photoCount}` it
+`src/data/frame-themes.json` is the manifest: for every `{theme, photoCount}` it
 stores both file paths, the photo-window rectangles, and the transparent
 edge-band widths. **It is generated — don't edit it by hand.** Regenerate with:
 
@@ -94,15 +94,19 @@ each PNG's alpha channel. If Chloe adds or re-exports a frame: drop the PNGs
 into `public/frames/single|print/`, add the filename pair to the `THEMES` table
 at the top of the script, rerun it, and commit both.
 
+The types + `FRAME_THEMES` / `findFrame` / `framesForCount` loader live in
+`src/data/frame-themes.ts` (hand-written). The app imports from there — never
+from the JSON directly — so the import surface stays stable.
+
 ### Filename traps (verified visually — don't "fix" these)
 
 - Frontend `baseball pic*.png` is actually the **FOOTBALL** art → paired with
   `backend-football-*`. Frontend `lacrosse pic*.png` is the **LACROSSE** art →
   paired with `backend-softball-*`. The names are misnomers on one side each;
   the manifest table encodes the correct pairing.
-- Not every theme exists at every count (no animal 2pic, no soccer 2pic
-  frontend, no picnic 4pic frontend, no window 2pic backend). The manifest only
-  contains complete pairs — 38 variants across 14 themes.
+- Not every theme exists at every count (no animal 2pic, no window 2pic — those
+  pairs were never drawn). The manifest only contains complete pairs — 40
+  variants across 14 themes.
 - `trial printing*.png`, `2pixel moved.png`, `circuit2-2.png` etc. are Chloe's
   test files and are deliberately excluded.
 
