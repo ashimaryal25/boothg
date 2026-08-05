@@ -15,21 +15,3 @@ export async function renderCardAsPng(node: HTMLElement) {
 
   return dataUrl;
 }
-
-export function downloadPng(dataUrl: string, filename: string) {
-  const link = document.createElement("a");
-  link.download = filename;
-  link.href = dataUrl;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-}
-
-export function makeCardFilename(name: string) {
-  const cleanName = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  return `cardifybooth-${cleanName || "card"}.png`;
-}

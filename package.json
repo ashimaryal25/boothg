@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@vercel/blob": "^2.6.1",
     "better-sqlite3": "^12.11.1",
     "html-to-image": "^1.11.13",
     "lucide-react": "^1.17.0",
