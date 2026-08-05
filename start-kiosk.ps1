@@ -16,7 +16,7 @@ try {
   Write-Host "Main booth:   http://localhost:3000/"
   Write-Host "LCD mirror:   http://localhost:3000/camera-mirror.html"
   Write-Host ""
-  npm run start -- -H 0.0.0.0 -p 3000
+  npm run start -- -H 127.0.0.1 -p 3000
 } finally {
   Pop-Location
 }

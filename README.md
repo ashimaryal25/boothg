@@ -12,7 +12,7 @@ The booth flow, from capture to print-ready card:
 
 | 1. Capture & describe | 2. Generated card |
 | --- | --- |
-| ![Capture screen with camera preview and card details form](docs/screenshots/01-capture.png) | ![Card reveal screen with the final card and download options](docs/screenshots/02-reveal.png) |
+| ![Capture screen with camera preview and card details form](docs/screenshots/01-capture.png) | ![Card reveal screen with the final card](docs/screenshots/02-reveal.png) |
 
 ## Current Features
 
@@ -27,9 +27,6 @@ The booth flow, from capture to print-ready card:
 - Local PNG storage in `.booth-storage/cards`
 - Local SQLite metadata storage in `.booth-storage/cardifybooth.db`
 - Bounded local cache that keeps the newest 100 cards and removes the oldest PNG and metadata together
-- Public HTTPS phone-download QR for finished cards and collages using Vercel Blob
-- Public output cleanup that keeps the newest 100 downloadable PNGs
-- Raw camera portraits are not uploaded for phone downloads; only finished composite PNGs are uploaded
 - Silent Windows kiosk printing for the final saved PNG
 - Borderless 4x6 card fill mode that removes left/right white bars
 - Photo collage strips print the exact rendered canvas PNG through the same local Windows printer bridge
@@ -62,12 +59,10 @@ Create `.env.local` from `.env.example`:
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-5-mini
 CARDIFYBOOTH_PRINTER_NAME=
-BLOB_READ_WRITE_TOKEN=
 ```
 
 The app still works without `OPENAI_API_KEY`; it uses the local fallback generator.
 Leave `CARDIFYBOOTH_PRINTER_NAME` blank to print to the Windows default printer.
-Set `BLOB_READ_WRITE_TOKEN` to enable Internet-accessible QR downloads. The booth still prints and saves locally when that token is absent.
 
 ## Local Storage
 
@@ -95,8 +90,6 @@ Card Booth
 -> save PNG locally
 -> insert SQLite metadata row
 -> print saved PNG through the local Windows printer bridge
--> upload only the finished PNG to public temporary storage
--> QR points directly to the public PNG download
 ```
 
 ## Important Files
@@ -108,11 +101,8 @@ Card Booth
 - `src/components/CardReveal.tsx`: final reveal, PNG export, local autosave
 - `src/app/api/generate-card/route.ts`: card generation API
 - `src/app/api/local-cards/route.ts`: local PNG and metadata save API
-- `src/app/api/local-cards/[id]/image/route.ts`: local saved PNG image endpoint
 - `src/app/api/local-cards/[id]/print/route.ts`: silent kiosk print endpoint for saved PNG files
 - `src/app/api/collage/print/route.ts`: silent kiosk print endpoint for rendered collage PNG files
-- `src/app/api/public-downloads/route.ts`: public finished-PNG upload and 100-file cleanup
-- `src/app/local-cards/[id]/page.tsx`: optional local saved-card viewer
 - `src/lib/card-generation.ts`: OpenAI prompt, structured output, validation, fallback
 - `src/lib/card-templates.ts`: available visual card backgrounds and fallback keyword matching
 - `src/lib/local-card-storage.ts`: saves PNG file and creates metadata record
@@ -126,9 +116,3 @@ Card Booth
 The final card PNG and card metadata are saved locally. When `OPENAI_API_KEY`
 is configured, the self-description is sent to OpenAI to generate the card
 identity. Leave the key unset to use the deterministic local fallback.
-
-When phone downloads are enabled, only the finished composited card or collage
-PNG is uploaded to the configured public Blob store. Raw camera captures and
-SQLite metadata remain on the booth computer. Public storage is capped at the
-newest 100 outputs; because those URLs are public, the event privacy notice
-should clearly tell guests that scanning creates a bounded cloud copy.

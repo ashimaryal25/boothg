@@ -31,7 +31,7 @@ $projectDir = $PSScriptRoot
 $kioskUrl  = "http://localhost:$Port/"
 $mirrorUrl = "http://localhost:$Port/camera-mirror.html"
 # Health check MUST use 127.0.0.1, not localhost. The server binds IPv4-only
-# (-H 0.0.0.0), but Windows resolves "localhost" to ::1 (IPv6) first, so an
+# (-H 127.0.0.1), but Windows resolves "localhost" to ::1 (IPv6) first, so an
 # Invoke-WebRequest to localhost hangs until it times out - which made the
 # launcher sit at "Waiting for the server to come up..." forever even though the
 # server was up. Chrome is unaffected (it falls back to IPv4 on its own), so the
@@ -113,7 +113,7 @@ if ((Test-Server) -and -not $needsBuild -and -not $Dev) {
       }
 
       Write-Step "Starting production server (npm run start)..."
-      Start-Process "cmd.exe" -ArgumentList "/c npm run start -- -H 0.0.0.0 -p $Port" -WorkingDirectory $projectDir -WindowStyle Minimized
+      Start-Process "cmd.exe" -ArgumentList "/c npm run start -- -H 127.0.0.1 -p $Port" -WorkingDirectory $projectDir -WindowStyle Minimized
     }
   } finally { Pop-Location }
 
