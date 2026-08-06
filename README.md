@@ -46,6 +46,16 @@ The booth flow, from capture to print-ready card:
 
 ## Local Setup
 
+### Kiosk launch (one click, recommended on the booth)
+
+1. Run `setup-kiosk.ps1` once to install dependencies and create `.env.local` from `.env.example`.
+2. Open `.env.local` and set `OPENAI_API_KEY` (optional — the app falls back to the local generator without it).
+3. Double-click `Start-CardifyBooth.bat`. It builds if needed, starts the server, detects the displays, and opens the booth UI fullscreen on the primary monitor plus the camera mirror on the second monitor (mirror is skipped when only one display is connected).
+
+For a server-only launch without browser windows, run `start-kiosk.ps1`. Full manual hardware and printer setup is in [`KIOSK_SETUP.md`](KIOSK_SETUP.md).
+
+### Development
+
 ```bash
 npm install
 npm run dev
@@ -114,6 +124,10 @@ Card Booth
 - `src/lib/local-card-printer.ts`: calls the Windows print helper
 - `src/lib/png-data-url.ts`: validates browser-rendered PNG data URLs before local save/print
 - `scripts/print-card.ps1`: renders a PNG onto the configured printer without a browser dialog
+- `Start-CardifyBooth.bat` / `Start-CardifyBooth.ps1`: one-click kiosk launcher (build, server, dual-display booth + mirror)
+- `setup-kiosk.ps1`: one-time dependency install and `.env.local` creation
+- `start-kiosk.ps1`: server-only launcher (build + `npm start`, no browser windows)
+- `public/camera-mirror.html`: the LCD/camera mirror page the launcher opens on the second display
 
 ## Privacy Note
 
