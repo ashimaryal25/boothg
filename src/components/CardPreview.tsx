@@ -87,8 +87,10 @@ export function CardPreview({ card, photo }: CardPreviewProps) {
       </section>
 
       <div className="gold-card__qr">
+        {/* The 284px sticker art, not the 96px /cardify copy: the card exports at
+            pixelRatio 2, so at 46px the small asset had no resolution headroom. */}
         <img
-          src="/cardify/icl-logo.png"
+          src="/stickers/icl-logo-sticker.png"
           alt="Innovation and Creativity Lab"
         />
       </div>
