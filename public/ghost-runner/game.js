@@ -1047,7 +1047,34 @@ function drawNameInput() {
 // fallback is now near-black and the video fades up over ~0.5s, so nothing
 // ever flashes.
 const bgFadeAlpha = new WeakMap();
+// Last known-good frame per video. A stalling video used to blank the canvas to
+// the fallback colour, and #0a0a1a is rgb(10,10,26) - still blue-dominant, so
+// every re-buffer of the ~54 MB start video read as a blue flash on an
+// otherwise greyscale scene. Repainting the last real frame instead means a
+// stall now looks like a momentarily frozen background, which is invisible.
+const bgLastFrame = new WeakMap();
+let bgFrameTick = 0;
+
+function cacheVideoFrame(video) {
+  // Snapshotting every frame would cost a second full-canvas draw at 60fps, so
+  // refresh roughly every 10 frames; a ~0.16s stale freeze frame is unnoticeable.
+  if (bgFrameTick % 10 !== 0) return;
+  let cache = bgLastFrame.get(video);
+  if (!cache) {
+    cache = document.createElement("canvas");
+    bgLastFrame.set(video, cache);
+  }
+  if (cache.width !== canvas.width || cache.height !== canvas.height) {
+    cache.width = canvas.width;
+    cache.height = canvas.height;
+  }
+  cache.getContext("2d").drawImage(video, 0, 0, cache.width, cache.height);
+}
+
 function paintVideoBg(video, fallbackColor) {
+  // Exactly one background is painted per rendered frame, so this doubles as
+  // the frame counter that paces the snapshot above.
+  bgFrameTick++;
   const fallback = fallbackColor || "#0a0a1a";
   const ok = video.readyState >= 2 && video.videoWidth > 0;
   if (ok) {
@@ -1062,8 +1089,20 @@ function paintVideoBg(video, fallbackColor) {
     if (next < 1) ctx.globalAlpha = next;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     if (next < 1) ctx.globalAlpha = 1;
+    cacheVideoFrame(video);
     return;
   }
+
+  // Stalled. Hold the last real frame rather than flashing the fallback. Note
+  // the fade alpha is deliberately NOT reset here: on recovery the video must
+  // resume at full opacity, or every stall would also trigger a visible fade-up.
+  const cache = bgLastFrame.get(video);
+  if (cache && cache.width) {
+    ctx.drawImage(cache, 0, 0, canvas.width, canvas.height);
+    return;
+  }
+
+  // Nothing decoded yet (very first frames) - the fallback is all we have.
   bgFadeAlpha.set(video, 0);
   ctx.fillStyle = fallback;
   ctx.fillRect(0, 0, canvas.width, canvas.height);

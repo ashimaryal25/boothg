@@ -60,6 +60,23 @@ function Test-Server {
   catch { return $false }
 }
 
+# Answering on the port is NOT proof it is OUR booth. There is more than one
+# copy of this project on this machine, and a 200 from a different copy used to
+# be adopted as "already running" - so both desktop launchers opened whichever
+# booth happened to own the port first, and clicking a launcher appeared to do
+# nothing. Confirm the listening process is running out of THIS folder.
+function Test-ServerIsThisProject {
+  $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+  if (-not $conn) { return $false }
+  foreach ($procId in ($conn | Select-Object -ExpandProperty OwningProcess -Unique)) {
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction SilentlyContinue
+    # CommandLine is unreadable for processes owned by another user; treat that
+    # as "not ours" so we take the port rather than serve a stranger's build.
+    if ($proc -and $proc.CommandLine -and $proc.CommandLine -like "*$projectDir*") { return $true }
+  }
+  return $false
+}
+
 # Rebuild if there is no build OR the build is older than the source, so a
 # stale build never silently serves old UI after the code changed.
 function Test-NeedsBuild {
@@ -87,9 +104,12 @@ function Test-NeedsBuild {
 
 $needsBuild = if ($Dev) { $false } else { Test-NeedsBuild }
 
-if ((Test-Server) -and -not $needsBuild -and -not $Dev) {
+if ((Test-Server) -and (Test-ServerIsThisProject) -and -not $needsBuild -and -not $Dev) {
   Write-Step "Booth server already running on port $Port and up to date."
 } else {
+  if ((Test-Server) -and -not (Test-ServerIsThisProject)) {
+    Write-Step "Another app is serving port $Port. Taking the port so this booth is the one you see..."
+  }
   # Kill whatever is holding the port (a stale server from an old build or an
   # abandoned dev server) so the booth never serves outdated UI.
   $stale = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue

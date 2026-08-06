@@ -34,5 +34,11 @@
   },
   "overrides": {
     "postcss": "8.5.10"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "sharp@0.34.5": true,
+    "sharp@0.35.3": true,
+    "unrs-resolver@1.12.2": true
   }
 }

@@ -148,9 +148,16 @@ export function BoothApp() {
   useEffect(() => {
     const warmUrls = [
       "/ghost-runner/index.html",
-      "/ghost-runner/style.css",
-      // Keep this in sync with the <script> tag in index.html (game.js?v=…).
-      "/ghost-runner/game.js?v=10",
+      // These MUST carry the same ?v= query the HTML requests: a different query
+      // is a different HTTP cache key, so warming the bare "/style.css" warmed a
+      // URL nothing ever asks for and the real one still went to the network.
+      "/ghost-runner/style.css?v=2",
+      // Keep in sync with the <script> tags in index.html and attract.html.
+      "/ghost-runner/game.js?v=11",
+      // The attract build is what the home tile actually loads first, so warm it
+      // too — it was missing here entirely.
+      "/ghost-runner/attract.html",
+      "/ghost-runner/attract.js?v=3",
       "/ghost-runner/Assets/background animation 1.mp4",
       "/ghost-runner/Assets/background_lvl2.mp4",
       "/ghost-runner/Assets/game_background.mp4",
@@ -319,15 +326,28 @@ export function BoothApp() {
                 backgroundImage: "url('/cardify/home-bg.png')",
               }}
             >
-              {/* The overlay is placed to cover the baked-in "Trading Card" label on
-                  home-bg.png. Position is tuned against that artwork: 8% in from the
-                  tile's left edge, shifted right by ~89% of the overlay's own width,
-                  and raised 2.5rem. Adjust against home-bg.png if the art changes. */}
-              <span className="relative z-10 -mt-10 ml-[calc(8%+2px)] mr-auto max-w-[240px] translate-x-[89.0625%] rounded-2xl px-6 py-7 text-center"
+              {/* This panel masks the baked-in "CARDIFY BOOTH" wordmark on home-bg.png,
+                  so it must be fully opaque and must fully contain that text box.
+                  It was previously 94% opaque, which let the wordmark ghost through.
+
+                  Geometry: home-bg.png is 1440x1024 and the wordmark occupies
+                  x 496-915, y 365-538 in source pixels (measured by scanning the
+                  art for near-black pixels, not by eye). The tile paints it with
+                  background-size:cover, and a 16:9 kiosk quarter (1.778) is wider
+                  than the art's 1.406 aspect, so the art is width-limited: the
+                  wordmark lands at 34.4%-63.5% of tile width and 31.9%-53.2% of
+                  tile height. The panel spans 32%-66% and 27%-56%, clearing it by
+                  15-26px at 1920x1080. Verified covering at 1366x768, 1920x1080
+                  and 2560x1440.
+
+                  Re-measure if home-bg.png changes. */}
+              <span className="absolute z-10 flex flex-col items-center justify-center rounded-2xl px-6 text-center"
                 style={{
-                  backgroundColor: "rgba(230,168,55,0.94)",
-                  backdropFilter: "blur(18px)",
-                  WebkitBackdropFilter: "blur(18px)",
+                  left: "32%",
+                  width: "34%",
+                  top: "27%",
+                  height: "29%",
+                  backgroundColor: "rgb(230,168,55)",
                 }}
               >
                 <span className="block text-[30px] font-black uppercase leading-[0.9] tracking-tight text-[var(--gc-black)] drop-shadow-[0_2px_10px_rgba(255,244,222,0.85)]">
