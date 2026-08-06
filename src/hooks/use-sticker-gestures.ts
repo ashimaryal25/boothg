@@ -5,9 +5,9 @@
 // repaint) and because it carries hard-won crash-avoidance — see the pinch note
 // on onPointerMove, and the guarded release on onPointerUp.
 //
-// The hook owns the gesture-only refs (activePointers, pinch, drag, paletteDrag)
-// and returns `stickersRef`/`gestureDirtyRef` because the orchestrator needs
-// those two to composite and finalize.
+// The hook only owns the transient gesture refs (activePointers, pinch, drag,
+// paletteDrag). `stickersRef`/`gestureDirtyRef` are created by the orchestrator
+// and passed in, so the React Compiler sees them as plain component refs.
 
 import { useRef } from "react";
 import type { Dispatch, PointerEvent as ReactPointerEvent, RefObject, SetStateAction } from "react";
@@ -24,6 +24,8 @@ type GestureInputs = {
   scheduleComposite: () => void;
   setStickers: Dispatch<SetStateAction<Sticker[]>>;
   setPaletteDrag: Dispatch<SetStateAction<PaletteDrag | null>>;
+  stickersRef: RefObject<Sticker[]>;
+  gestureDirtyRef: RefObject<boolean>;
 };
 
 export function useStickerGestures({
@@ -31,11 +33,11 @@ export function useStickerGestures({
   scheduleComposite,
   setStickers,
   setPaletteDrag,
+  stickersRef,
+  gestureDirtyRef,
 }: GestureInputs) {
   // Live sticker positions during a gesture. Dragging writes here instead of to
   // React state (see onPointerMove), so `stickers` is the committed value.
-  const stickersRef = useRef<Sticker[]>([]);
-  const gestureDirtyRef = useRef(false);
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchRef = useRef<{ id: number; startDist: number; startSize: number } | null>(null);
   const dragRef = useRef<{ id: number; dx: number; dy: number } | null>(null);
@@ -221,8 +223,6 @@ export function useStickerGestures({
   };
 
   return {
-    stickersRef,
-    gestureDirtyRef,
     onPointerDown,
     onPointerMove,
     onPointerUp,

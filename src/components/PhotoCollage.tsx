@@ -196,13 +196,10 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
     let cancelled = false;
     const runId = ++captureRunRef.current;
 
-    // Start every camera visit from a clean slate: re-entering the camera (e.g.
-    // Back from Decorate) must not append onto a previous session's photos, and
-    // a stale async loop must stop the moment a newer run takes over.
-    photosRef.current = [];
-    setPreviews([]);
-    setSessionDone(false);
-    setCameraError(null);
+    // Re-entering the camera (e.g. Back from Decorate) never appends onto a
+    // previous session's photos: the entry handlers (startSession / retakeAll /
+    // DecorView onBack) all call resetShots() to clear the shot state before
+    // this effect runs, and `isStale` below stops any superseded async loop.
 
     // True once this run has been superseded or torn down — the guard against
     // two countdown loops both pushing photos.
@@ -424,6 +421,13 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
 
   }, [bgColor, filter, brandReady, stripQrReady, activeFrame, frameImg]);
 
+  // The gesture refs are owned by this component (created here, before
+  // `composite` reads them) and passed INTO useStickerGestures so the hook can
+  // read/write them without the React Compiler flagging hook-returned refs as
+  // immutable or accessed-before-declared.
+  const stickersRef = useRef<Sticker[]>([]);
+  const gestureDirtyRef = useRef(false);
+
   /**
    * Blit the prepared base onto the visible canvas and stamp the stickers on
    * top. This is all a drag/pinch costs: one full-canvas copy plus a handful of
@@ -469,8 +473,6 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
   // after scheduleComposite (it takes it as an argument) and before the render
   // effects below that read stickersRef.
   const {
-    stickersRef,
-    gestureDirtyRef,
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -482,6 +484,8 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
     scheduleComposite,
     setStickers,
     setPaletteDrag,
+    stickersRef,
+    gestureDirtyRef,
   });
 
   // Rebuild the base whenever one of its inputs changes. Deliberately NOT
@@ -632,7 +636,10 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
           onPalettePointerDown={startPaletteDrag}
           onPalettePointerMove={movePaletteDrag}
           onPalettePointerUp={finishPaletteDrag}
-          onBack={() => setView("camera")}
+          onBack={() => {
+            resetShots();
+            setView("camera");
+          }}
           onContinue={goFinal}
         />
       )}

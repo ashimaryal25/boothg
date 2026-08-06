@@ -58,7 +58,6 @@ export function BoothApp() {
   // Never fires on "choose" (home) or "generating" since there's nothing to timeout.
   useEffect(() => {
     if (step === "choose" || step === "generating") {
-      setShowIdlePopup(false);
       return;
     }
 
@@ -103,6 +102,12 @@ export function BoothApp() {
       window.removeEventListener("touchstart", handleActivity);
     };
   }, [step, activityNonce]);
+
+  // Derived rather than set: on a step change the cleanup above already cleared
+  // the popup, and this guard prevents a one-frame flash of the overlay while
+  // the effect re-runs after landing on "choose"/"generating".
+  const idlePopupVisible =
+    step === "choose" || step === "generating" ? false : showIdlePopup;
 
   // Laptop testing only. On the kiosk the mirror window owns the camera and this
   // never runs, so the card and collage keep talking to the mirror as before.
@@ -608,7 +613,7 @@ export function BoothApp() {
       </div>
 
       {/* Kiosk idle popup — appears after 30s of inactivity, auto-resets in 15s */}
-      {showIdlePopup && (
+      {idlePopupVisible && (
         <div
           className="fixed inset-0 z-[9999] grid place-items-center bg-black/60 backdrop-blur-sm"
           role="dialog"
