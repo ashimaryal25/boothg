@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- Portraits are generated data URLs. */
 
-import type { CardIdentity } from "@/lib/card-schema";
+import { formatKnownFor, type CardIdentity } from "@/lib/card-schema";
 import { getCardTemplate } from "@/lib/card-templates";
 
 interface CardPreviewProps {
@@ -16,10 +16,7 @@ export function CardPreview({ card, photo }: CardPreviewProps) {
     .filter(([label]) => label !== "Campus Power")
     .slice(0, 3);
   const campusPower = card.stats["Campus Power"];
-  const knownFor = card.description
-    .replace(/^known for\s+/i, "")
-    .replace(/\.$/, "")
-    .trim();
+  const knownFor = formatKnownFor(card.description);
   const formattedKnownFor = knownFor
     ? `${knownFor.charAt(0).toUpperCase()}${knownFor.slice(1)}`
     : "A memorable Gettysburg moment";

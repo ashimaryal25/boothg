@@ -3,8 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- Captured/uploaded images are data URLs. */
 
 import { Camera, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { captureDevPhoto, isDevCamera } from "@/lib/dev-camera";
+import { useCallback, useEffect, useState } from "react";
+import { isDevCamera } from "@/lib/dev-camera";
+import { useMirrorRelay } from "@/hooks/use-mirror-relay";
 
 interface ImageUploadProps {
   photo: string | null;
@@ -16,26 +17,7 @@ interface ImageUploadProps {
 
 export function ImageUpload({ photo, onUpload, onChooseAnother, onViewSample, samplePhoto }: ImageUploadProps) {
   const [countdown, setCountdown] = useState<number | null>(null);
-  const mirrorChannelRef = useRef<BroadcastChannel | null>(null);
-  const captureRequestIdRef = useRef<string | null>(null);
-  const captureTimeoutRef = useRef<number | null>(null);
-  const lastRelayIdRef = useRef(0);
-
-  const sendToMirror = useCallback((message: Record<string, unknown>) => {
-    mirrorChannelRef.current?.postMessage(message);
-    void fetch("/api/mirror", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "mirror", ...message }),
-    }).catch(() => {});
-  }, []);
-
-  const clearCaptureTimeout = useCallback(() => {
-    if (captureTimeoutRef.current !== null) {
-      window.clearTimeout(captureTimeoutRef.current);
-      captureTimeoutRef.current = null;
-    }
-  }, []);
+  const { sendToMirror, requestMirrorPhoto } = useMirrorRelay();
 
   const startCamera = useCallback(() => {
     // Optimistic, like the collage flow: enable capture immediately instead of waiting
@@ -51,80 +33,9 @@ export function ImageUpload({ photo, onUpload, onChooseAnother, onViewSample, sa
     sendToMirror({ type: "mirror-ping" });
   }, [sendToMirror]);
 
-  const capturePhoto = useCallback(() => {
-    if (isDevCamera()) {
-      const dataUrl = captureDevPhoto();
-      if (dataUrl) {
-        onUpload(dataUrl);
-      }
-      return;
-    }
-
-    const channel = mirrorChannelRef.current;
-    if (!channel && typeof fetch === "undefined") {
-      return;
-    }
-
-    clearCaptureTimeout();
-    const requestId = crypto.randomUUID();
-    captureRequestIdRef.current = requestId;
-    sendToMirror({ type: "capture-request", requestId });
-
-    // If the shot doesn't come back, just drop the pending request so the guest can
-    // try again — no latching into a disabled state.
-    captureTimeoutRef.current = window.setTimeout(() => {
-      captureRequestIdRef.current = null;
-    }, 5000);
-  }, [clearCaptureTimeout, onUpload, sendToMirror]);
-
-  const handleMirrorMessage = useCallback((data: Record<string, unknown>) => {
-    // We no longer gate the button on `mirror-ready`/`mirror-error` — the flow is
-    // optimistic like the collage. Only the returned photo matters here.
-    if (data.type === "captured-photo" && data.requestId === captureRequestIdRef.current && typeof data.dataUrl === "string") {
-      clearCaptureTimeout();
-      captureRequestIdRef.current = null;
-      setCountdown(null);
-      onUpload(data.dataUrl);
-    }
-  }, [clearCaptureTimeout, onUpload]);
-
   useEffect(() => {
-    // BroadcastChannel is the fast same-browser path; when it's unavailable we still
-    // capture fine over the /api/mirror relay poll below, so this is best-effort only.
-    if (typeof BroadcastChannel !== "undefined") {
-      const channel = new BroadcastChannel("cardifybooth-mirror");
-      mirrorChannelRef.current = channel;
-      channel.onmessage = (event) => handleMirrorMessage(event.data || {});
-    }
-
-    window.setTimeout(() => startCamera(), 0);
-
-    return () => {
-      clearCaptureTimeout();
-      mirrorChannelRef.current?.close();
-      mirrorChannelRef.current = null;
-    };
-  }, [clearCaptureTimeout, handleMirrorMessage, startCamera]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const poll = async () => {
-      try {
-        const response = await fetch(`/api/mirror?role=kiosk&since=${lastRelayIdRef.current}`, { cache: "no-store" });
-        const data = (await response.json()) as { events?: Array<Record<string, unknown> & { id?: number }> };
-        for (const event of data.events ?? []) {
-          lastRelayIdRef.current = Math.max(lastRelayIdRef.current, event.id ?? 0);
-          handleMirrorMessage(event);
-        }
-      } catch {}
-
-      if (!cancelled) window.setTimeout(poll, 200);
-    };
-
-    void poll();
-    return () => { cancelled = true; };
-  }, [handleMirrorMessage]);
+    window.setTimeout(startCamera, 0);
+  }, [startCamera]);
 
   useEffect(() => {
     sendToMirror({ type: "countdown", value: countdown ?? 0 });
@@ -138,7 +49,11 @@ export function ImageUpload({ photo, onUpload, onChooseAnother, onViewSample, sa
     const timer = window.setTimeout(() => {
       if (countdown === 1) {
         setCountdown(null);
-        capturePhoto();
+        // If the shot doesn't come back, just drop the pending request so the guest
+        // can try again — no latching into a disabled state.
+        void requestMirrorPhoto().then((dataUrl) => {
+          if (dataUrl) onUpload(dataUrl);
+        });
         return;
       }
 
@@ -146,7 +61,7 @@ export function ImageUpload({ photo, onUpload, onChooseAnother, onViewSample, sa
     }, 1000);
 
     return () => window.clearTimeout(timer);
-  }, [countdown, capturePhoto]);
+  }, [countdown, onUpload, requestMirrorPhoto]);
 
   if (photo) {
     return (

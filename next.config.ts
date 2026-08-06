@@ -7,6 +7,22 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // The app's HTML document is never cacheable. The booth updates frequently
+        // and every rebuild deletes the old hashed CSS/JS chunks; if a browser
+        // ever serves a stale copy of the page it references chunks that no longer
+        // exist, which renders as a broken, unstyled UI (no layout, missing tiles).
+        // Next.js's default for static pages (s-maxage=31536000) does not prevent
+        // this, so force the browser to re-fetch the document every time.
+        source: "/",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        // The camera mirror is opened in its own Chrome profile and rarely changes,
+        // but serve it fresh too so a stale mirror page can never linger.
+        source: "/camera-mirror.html",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
         // The leaderboard snapshot is rewritten by the API on every save, so the
         // browser must always re-read it instead of serving a stale cached copy.
         source: "/ghost-runner/leaderboard.json",

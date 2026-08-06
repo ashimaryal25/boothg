@@ -85,10 +85,11 @@ bgVideo.muted = true;
 bgVideo.playsInline = true;
 bgVideo.load();
 // Warm the muted, looping start-screen video as soon as possible so its
-// readyState reaches 2 before the first painted frame (avoids the solid
-// #16213e fallback flashing on load / new game).
+// readyState reaches 2 before the first painted frame. loop=true loops it
+// natively, so no "ended" seek handler is attached here: a manual
+// currentTime = 0 seek can briefly drop readyState below 2 and re-trigger the
+// dark fallback flash while the ~54 MB start video re-buffers.
 bgVideo.play().catch(function() {});
-bgVideo.addEventListener("ended", function() { bgVideo.currentTime = 0; bgVideo.play(); });
 
 // background video for gameplay
 const gameBgVideo = document.createElement("video");
@@ -106,7 +107,6 @@ gameBgVideo.muted = true;
 gameBgVideo.playsInline = true;
 gameBgVideo.load();
 gameBgVideo.play().catch(function() {});
-gameBgVideo.addEventListener("ended", function() { gameBgVideo.currentTime = 0; gameBgVideo.play(); });
 
 // gifData stores: { frames: [{cropped canvas}], delays, currentFrame, lastTime }
 const gifData = {};
@@ -1040,14 +1040,37 @@ function drawNameInput() {
 }
 
 
-function drawStartScreen() {
-  if (bgVideo.readyState >= 2) {
-    if (bgVideo.paused) bgVideo.play();
-    ctx.drawImage(bgVideo, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#16213e";
+// Paints a background video over a stable near-black fallback with a gentle
+// fade-in. The old code painted the navy #16213e until the ~54 MB start-screen
+// video buffered to readyState >= 2, then the bright video popped in (and could
+// pop back during a 54 MB seek/stall) - the "blue flicker" on start. The
+// fallback is now near-black and the video fades up over ~0.5s, so nothing
+// ever flashes.
+const bgFadeAlpha = new WeakMap();
+function paintVideoBg(video, fallbackColor) {
+  const fallback = fallbackColor || "#0a0a1a";
+  const ok = video.readyState >= 2 && video.videoWidth > 0;
+  if (ok) {
+    if (video.paused) video.play();
+    const a = bgFadeAlpha.get(video) || 0;
+    const next = Math.min(1, a + 0.05);
+    bgFadeAlpha.set(video, next);
+    // Paint the fallback underneath so a partially-faded video blends over a
+    // stable dark fill instead of the CSS backdrop.
+    ctx.fillStyle = fallback;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (next < 1) ctx.globalAlpha = next;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (next < 1) ctx.globalAlpha = 1;
+    return;
   }
+  bgFadeAlpha.set(video, 0);
+  ctx.fillStyle = fallback;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawStartScreen() {
+  paintVideoBg(bgVideo, "#0a0a1a");
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   let floatOffset = Math.sin(pulseValue) * 15;
@@ -1107,23 +1130,11 @@ function saveScore(name) {
 }
 
 function drawGameBackground() {
-  if (gameBgVideo.readyState >= 2) {
-    if (gameBgVideo.paused) gameBgVideo.play();
-    ctx.drawImage(gameBgVideo, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#16213e";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
+  paintVideoBg(gameBgVideo, "#0a0a1a");
 }
 
 function drawLvl2Background() {
-  if (lvl2BgVideo.readyState >= 2) {
-    if (lvl2BgVideo.paused) lvl2BgVideo.play();
-    ctx.drawImage(lvl2BgVideo, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#0a0a1a";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
+  paintVideoBg(lvl2BgVideo, "#0a0a1a");
 }
 
 // Ends the instructions screen and starts whatever comes next (level 1

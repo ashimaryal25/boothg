@@ -10,7 +10,7 @@ import { PhotoCollage } from "@/components/PhotoCollage";
 import type { CardIdentity, CardRequest } from "@/lib/card-schema";
 import { createFallbackCard } from "@/lib/fallback-card";
 import { isDevCamera, startDevCamera, stopDevCamera } from "@/lib/dev-camera";
-import { generateCardIdentity } from "@/lib/generate-card";
+import { generateCardIdentity } from "@/lib/generate-card-client";
 
 type Step = "choose" | "cardSetup" | "generating" | "reveal" | "collage";
 
@@ -150,7 +150,7 @@ export function BoothApp() {
       "/ghost-runner/index.html",
       "/ghost-runner/style.css",
       // Keep this in sync with the <script> tag in index.html (game.js?v=…).
-      "/ghost-runner/game.js?v=9",
+      "/ghost-runner/game.js?v=10",
       "/ghost-runner/Assets/background animation 1.mp4",
       "/ghost-runner/Assets/background_lvl2.mp4",
       "/ghost-runner/Assets/game_background.mp4",
@@ -319,7 +319,11 @@ export function BoothApp() {
                 backgroundImage: "url('/cardify/home-bg.png')",
               }}
             >
-              <span className="relative z-10 mx-auto -mt-6 max-w-[240px] rounded-2xl px-6 py-7 text-center"
+              {/* The overlay is placed to cover the baked-in "Trading Card" label on
+                  home-bg.png. Position is tuned against that artwork: 8% in from the
+                  tile's left edge, shifted right by ~89% of the overlay's own width,
+                  and raised 2.5rem. Adjust against home-bg.png if the art changes. */}
+              <span className="relative z-10 -mt-10 ml-[calc(8%+2px)] mr-auto max-w-[240px] translate-x-[89.0625%] rounded-2xl px-6 py-7 text-center"
                 style={{
                   backgroundColor: "rgba(230,168,55,0.94)",
                   backdropFilter: "blur(18px)",
@@ -381,7 +385,7 @@ export function BoothApp() {
             </button>
 
             {/* Quarter 3 — Ghost Runner (live, running in-quadrant) */}
-            <div ref={gamePanelRef} className="group relative overflow-hidden bg-[#16213e]">
+            <div ref={gamePanelRef} className="group relative overflow-hidden bg-[#0a0a1a]">
               <iframe
                 ref={gameFrameRef}
                 src={gameSrc}

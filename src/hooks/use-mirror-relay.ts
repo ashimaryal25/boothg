@@ -1,9 +1,10 @@
 "use client";
 
-// Talks to the CRT "mirror" window through the /api/mirror relay: POSTs
-// countdown / capture-request messages and polls for the captured photo.
-// Extracted from PhotoCollage.tsx (the orchestrator) into its own hook so the
-// camera communication is self-contained and the orchestrator stays readable.
+// Talks to the CRT "mirror" window: POSTs countdown / capture-request messages
+// over the /api/mirror relay (BroadcastChannel is an extra same-browser fast
+// path) and polls for the captured photo back. Extracted from PhotoCollage.tsx
+// (the orchestrator) into its own hook so the camera communication is
+// self-contained and the orchestrator stays readable.
 
 import { useCallback, useEffect, useRef } from "react";
 import { captureDevPhoto, isDevCamera } from "@/lib/dev-camera";
@@ -18,8 +19,20 @@ type MirrorEvent = Record<string, unknown> & { id?: number };
 export function useMirrorRelay() {
   const lastRelayIdRef = useRef(0);
   const captureResolversRef = useRef(new Map<string, (photo: string | null) => void>());
+  const mirrorChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const handleMirrorMessage = useCallback((data: Record<string, unknown>) => {
+    if (
+      data.type === "captured-photo" &&
+      typeof data.requestId === "string" &&
+      typeof data.dataUrl === "string"
+    ) {
+      captureResolversRef.current.get(data.requestId)?.(data.dataUrl);
+    }
+  }, []);
 
   const sendToMirror = useCallback((message: Record<string, unknown>) => {
+    mirrorChannelRef.current?.postMessage(message);
     void fetch("/api/mirror", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -58,6 +71,14 @@ export function useMirrorRelay() {
   );
 
   useEffect(() => {
+    // BroadcastChannel is the fast same-browser path; when it's unavailable the
+    // /api/mirror relay poll below still delivers every event.
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("cardifybooth-mirror");
+      mirrorChannelRef.current = channel;
+      channel.onmessage = (event) => handleMirrorMessage(event.data || {});
+    }
+
     let cancelled = false;
     const captureResolvers = captureResolversRef.current;
 
@@ -69,13 +90,7 @@ export function useMirrorRelay() {
         const data = (await response.json()) as { events?: MirrorEvent[] };
         for (const event of data.events ?? []) {
           lastRelayIdRef.current = Math.max(lastRelayIdRef.current, event.id ?? 0);
-          if (
-            event.type === "captured-photo" &&
-            typeof event.requestId === "string" &&
-            typeof event.dataUrl === "string"
-          ) {
-            captureResolversRef.current.get(event.requestId)?.(event.dataUrl);
-          }
+          handleMirrorMessage(event);
         }
       } catch {}
 
@@ -87,9 +102,11 @@ export function useMirrorRelay() {
       cancelled = true;
       captureResolvers.forEach((resolve) => resolve(null));
       captureResolvers.clear();
+      mirrorChannelRef.current?.close();
+      mirrorChannelRef.current = null;
       stopCamera();
     };
-  }, [stopCamera]);
+  }, [handleMirrorMessage, stopCamera]);
 
   return { sendToMirror, stopCamera, requestMirrorPhoto };
 }

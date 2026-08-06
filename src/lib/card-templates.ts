@@ -179,8 +179,14 @@ export const cardTemplateIds = cardTemplates.map((template) => template.id) as [
   ...CardTemplateId[],
 ];
 
+// Default template when the model proposes an unknown id (creative-magenta).
+const DEFAULT_TEMPLATE_ID: CardTemplateId = "creative-magenta";
+
 export function getCardTemplate(templateId: string | undefined) {
-  return cardTemplates.find((template) => template.id === templateId) ?? cardTemplates[4];
+  return (
+    cardTemplates.find((template) => template.id === templateId) ??
+    cardTemplates.find((template) => template.id === DEFAULT_TEMPLATE_ID)!
+  );
 }
 
 export function getCardTemplatePromptCatalog() {

@@ -1,3 +1,9 @@
+/**
+ * Server-side card generation (OpenAI Responses API). Imported only by
+ * src/app/api/generate-card/route.ts; the browser reaches this through the
+ * client wrapper in src/lib/generate-card-client.ts. Falls back to a
+ * deterministic local card when no OPENAI_API_KEY is configured.
+ */
 import { z } from "zod";
 import {
   cardTemplateIds,

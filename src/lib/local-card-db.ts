@@ -18,7 +18,6 @@ export type LocalCardRecord = {
   knownFor: string;
   specialAbility: string;
   cardPngPath: string;
-  cardUrl: string;
   printStatus: PrintStatus;
   createdAt: string;
   expiresAt: string;
@@ -33,7 +32,6 @@ type LocalCardRow = {
   known_for: string;
   special_ability: string;
   card_png_path: string;
-  card_url: string;
   print_status: PrintStatus;
   created_at: string;
   expires_at: string;
@@ -48,6 +46,48 @@ const storageRoot = path.join(process.cwd(), ".booth-storage");
 const dbPath = path.join(storageRoot, "cardifybooth.db");
 
 let db: Database.Database | null = null;
+
+// Pre-refactor DBs carry a `card_url` column that nothing reads. Rebuild the
+// table without it once, preserving every other column.
+function migrateLocalCardDb(database: Database.Database) {
+  const columns = database.prepare("pragma table_info(local_cards)").all() as Array<{ name: string }>;
+
+  if (!columns.some((column) => column.name === "card_url")) {
+    return;
+  }
+
+  const migrate = database.transaction(() => {
+    database.exec("alter table local_cards rename to local_cards_legacy;");
+    database.exec(`
+      create table local_cards (
+        id text primary key,
+        display_name text not null,
+        rarity text not null,
+        trait_scores_json text not null,
+        campus_power integer not null,
+        known_for text not null,
+        special_ability text not null,
+        card_png_path text not null,
+        print_status text not null default 'not_requested',
+        created_at text not null,
+        expires_at text not null
+      );
+    `);
+    database.exec(`
+      insert into local_cards (
+        id, display_name, rarity, trait_scores_json, campus_power,
+        known_for, special_ability, card_png_path, print_status, created_at, expires_at
+      )
+      select
+        id, display_name, rarity, trait_scores_json, campus_power,
+        known_for, special_ability, card_png_path, print_status, created_at, expires_at
+      from local_cards_legacy;
+    `);
+    database.exec("drop table local_cards_legacy;");
+  });
+
+  migrate();
+}
 
 export function getLocalCardDb() {
   mkdirSync(storageRoot, { recursive: true });
@@ -65,12 +105,13 @@ export function getLocalCardDb() {
         known_for text not null,
         special_ability text not null,
         card_png_path text not null,
-        card_url text not null,
         print_status text not null default 'not_requested',
         created_at text not null,
         expires_at text not null
       );
     `);
+
+    migrateLocalCardDb(db);
   }
 
   return db;
@@ -91,7 +132,6 @@ export function insertLocalCardRecord(record: LocalCardRecord) {
         known_for,
         special_ability,
         card_png_path,
-        card_url,
         print_status,
         created_at,
         expires_at
@@ -105,7 +145,6 @@ export function insertLocalCardRecord(record: LocalCardRecord) {
         @knownFor,
         @specialAbility,
         @cardPngPath,
-        @cardUrl,
         @printStatus,
         @createdAt,
         @expiresAt
@@ -169,7 +208,6 @@ export function getLocalCardRecord(id: string) {
         known_for,
         special_ability,
         card_png_path,
-        card_url,
         print_status,
         created_at,
         expires_at
@@ -192,7 +230,6 @@ export function getLocalCardRecord(id: string) {
     knownFor: row.known_for,
     specialAbility: row.special_ability,
     cardPngPath: row.card_png_path,
-    cardUrl: row.card_url,
     printStatus: row.print_status,
     createdAt: row.created_at,
     expiresAt: row.expires_at,

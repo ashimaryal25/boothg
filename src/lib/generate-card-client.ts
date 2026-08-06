@@ -1,3 +1,8 @@
+/**
+ * Client-side wrapper for the /api/generate-card route (server implementation
+ * lives in src/lib/card-generation.ts). Validates the request, posts it, and
+ * falls back to the deterministic local card when the network or the API fails.
+ */
 import { z } from "zod";
 import { cardRequestSchema, cardSchema, type CardIdentity, type CardRequest } from "@/lib/card-schema";
 import { createFallbackCard } from "@/lib/fallback-card";

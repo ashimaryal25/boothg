@@ -192,13 +192,13 @@ export async function composePlainPrintSheet(
   // is trimmed; the earlier strips lost their inner frame only because the
   // border there was too thin and sat right under the blade.
   //
-  // ►► THESE ARE THE KNOBS ◄◄  (px, ~290px/inch so 1px ≈ 0.088mm.) The blade
-  // shaves a little off each strip's INNER edge at the seam, so the inner
-  // margin is set LARGER than the outer one — after the cut they come out
-  // equal. Tune by eye on a print: if the inner border is still thinner, raise
-  // INNER_MARGIN; if it's now fatter, lower it. OUTER_MARGIN sets the overall
-  // frame thickness. After changing, rebuild (npm run build) or run the booth
-  // in -Dev mode, and HARD-REFRESH the tab (Ctrl+Shift+R) before reprinting.
+  // Calibration knobs (px; ~290px/inch so 1px ≈ 0.088mm). The blade shaves a
+  // little off each strip's INNER edge at the seam, so the inner margin is set
+  // LARGER than the outer one — after the cut they come out equal. Tune by eye
+  // on a print: if the inner border is still thinner, raise INNER_MARGIN; if
+  // it's now fatter, lower it. OUTER_MARGIN sets the overall frame thickness.
+  // After changing, rebuild (npm run build) or run the booth in -Dev mode, and
+  // hard-refresh the tab (Ctrl+Shift+R) before reprinting.
   const OUTER_MARGIN = 40; // pink outside each strip (outer edge)
   const INNER_MARGIN = 18; // pink from strip to the centre cut
 

@@ -1,6 +1,6 @@
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
-import type { CardIdentity } from "@/lib/card-schema";
+import { formatKnownFor, type CardIdentity } from "@/lib/card-schema";
 import { decodePngDataUrl } from "@/lib/png-data-url";
 import {
   deleteLocalCardRecords,
@@ -17,12 +17,6 @@ function getTraitScores(card: CardIdentity) {
   return Object.fromEntries(
     Object.entries(card.stats).filter(([label]) => label !== "Campus Power"),
   );
-}
-
-function getKnownFor(card: CardIdentity) {
-  return card.description
-    .replace(/^known for\s+/i, "")
-    .replace(/\.$/, "");
 }
 
 async function enforceCardCacheLimit() {
@@ -79,10 +73,9 @@ export async function saveLocalCard(params: {
     rarity: params.card.rarity,
     traitScores: getTraitScores(params.card),
     campusPower: params.card.stats["Campus Power"],
-    knownFor: getKnownFor(params.card),
+    knownFor: formatKnownFor(params.card.description),
     specialAbility: params.card.specialAbility,
     cardPngPath,
-    cardUrl: `/local-cards/${params.id}`,
     printStatus: "not_requested",
     createdAt: createdAt.toISOString(),
     expiresAt: expiresAt.toISOString(),

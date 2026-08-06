@@ -72,7 +72,6 @@ export async function printLocalCardPng(
 
   await new Promise<void>((resolve, reject) => {
     execFile(getPowerShellPath(), args, { timeout: printTimeoutMs }, (error, stdout, stderr) => {
-      if (stdout) console.log("Printer script output:\n", stdout);
       if (stderr) console.error("Printer script error output:\n", stderr);
       if (error) {
         const detail = stderr.trim() || stdout.trim() || error.message;

@@ -36,14 +36,10 @@ let obstacles = [];
 let gameSpeed = 5;
 let score = 0;
 
-// background video for start screen
-const bgVideo = document.createElement("video");
-bgVideo.src = "Assets/background animation 1.mp4";
-bgVideo.loop = true;
-bgVideo.muted = true;
-bgVideo.playsInline = true;
-bgVideo.load();
-bgVideo.addEventListener("ended", () => { bgVideo.currentTime = 0; bgVideo.play(); });
+// The attract tile plays the gameplay background (gameBgVideo below). The
+// ~54 MB start-screen video (background animation 1.mp4) is only used by the
+// fullscreen game, which warms it into the HTTP cache at booth boot - so don't
+// load it here, or every home-screen load downloads 54 MB it never draws.
 
 // background video for gameplay
 const gameBgVideo = document.createElement("video");
@@ -509,7 +505,8 @@ function drawGameBackground() {
     if (gameBgVideo.paused) gameBgVideo.play();
     ctx.drawImage(gameBgVideo, 0, 0, canvas.width, canvas.height);
   } else {
-    ctx.fillStyle = "#16213e";
+    // Near-black (was navy #16213e) so a not-yet-ready video never flashes blue.
+    ctx.fillStyle = "#0a0a1a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 }

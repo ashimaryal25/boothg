@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { cardTemplateIds } from "@/lib/card-templates";
+import { gettysburgTheme } from "@/lib/themes";
 
-export const raritySchema = z.enum([
-  "Common",
-  "Rare",
-  "Epic",
-  "Legend",
-  "Campus Myth",
-]);
+/** Strips a leading "known for" phrase and trailing period from a card description. */
+export function formatKnownFor(description: string) {
+  return description.replace(/^known for\s+/i, "").replace(/\.$/, "").trim();
+}
+
+export const raritySchema = z.enum(gettysburgTheme.rarities);
 
 export const cardSchema = z.object({
   displayName: z.string().min(1).max(28),
