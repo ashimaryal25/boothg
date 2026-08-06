@@ -621,7 +621,6 @@ export function PhotoCollage({ onExit, onActivity }: PhotoCollageProps) {
           setFilter={setFilter}
           stickers={stickers}
           setStickers={setStickers}
-          frameKey={frameKey}
           setFrameKey={setFrameKey}
           framePage={framePage}
           setFramePage={setFramePage}

@@ -21,7 +21,6 @@ type DecorViewProps = {
   setFilter: Dispatch<SetStateAction<FilterName>>;
   stickers: Sticker[];
   setStickers: Dispatch<SetStateAction<Sticker[]>>;
-  frameKey: string | null;
   setFrameKey: Dispatch<SetStateAction<string | null>>;
   framePage: number;
   setFramePage: Dispatch<SetStateAction<number>>;
@@ -54,7 +53,6 @@ export function DecorView({
   setFilter,
   stickers,
   setStickers,
-  frameKey,
   setFrameKey,
   framePage,
   setFramePage,

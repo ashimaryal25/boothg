@@ -11,7 +11,6 @@ let showingLeaderBoard = false;
 let leaderboardAnimationProgress = 0;
 const nameInput = document.getElementById("nameInput");
 let gameStarted = false;
-let pulseValue = 0;
 const ctx = canvas.getContext("2d");
 
 // ground line position

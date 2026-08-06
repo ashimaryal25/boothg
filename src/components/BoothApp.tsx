@@ -1,6 +1,7 @@
 "use client";
 
 import { Home, Info } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardForm } from "@/components/CardForm";
 import { CardPreview } from "@/components/CardPreview";
@@ -384,10 +385,13 @@ export function BoothApp() {
               style={{ backgroundColor: "#05225a" }}
             >
               <span className="relative inline-flex max-h-full max-w-full">
-                <img
+                <Image
                   src="/cardify/collage-tile.png"
                   alt=""
+                  width={2906}
+                  height={1440}
                   className="block max-h-full max-w-full object-contain"
+                  sizes="50vw"
                 />
                 {[
                   { label: "2-Strip Collage", left: "20.3%" },

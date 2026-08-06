@@ -419,7 +419,6 @@ webcamVideo.autoplay = true; webcamVideo.playsInline = true;
 
 let gameStream = null;
 let cameraActive = false;
-let fallbackCameraAttempts = 0;
 let lastCamError = "";
 
 // --- Live frames from the booth mirror ------------------------------------
@@ -491,7 +490,7 @@ async function pollHandsRelay() {
       if (ev.id) handsRelaySince = Math.max(handsRelaySince, ev.id);
       if (ev.type === "hands-frame" && ev.dataUrl) onMirrorFrame(ev.dataUrl);
     }
-  } catch (e) {}
+  } catch {}
   setTimeout(pollHandsRelay, 100);
 }
 pollHandsRelay();
@@ -514,13 +513,11 @@ function acquireCamera() {
   if (window.parent && window.parent.__boothCamera && window.parent.__boothCamera.stream) {
     gameStream = window.parent.__boothCamera.stream;
     webcamVideo.srcObject = gameStream;
-    webcamVideo.play().catch(function(e) {});
+    webcamVideo.play().catch(function() {});
     cameraActive = true;
     console.log("Using shared booth camera");
     return;
   }
-
-  fallbackCameraAttempts++;
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     console.warn("navigator.mediaDevices.getUserMedia is not supported (likely HTTP). Camera disabled.");
@@ -532,7 +529,7 @@ function acquireCamera() {
   navigator.mediaDevices.getUserMedia({ video: true }).then(function(stream) {
     gameStream = stream;
     webcamVideo.srcObject = stream;
-    webcamVideo.play().catch(function(e) {});
+    webcamVideo.play().catch(function() {});
     cameraActive = true;
     console.log("Game fallback camera acquired");
   }).catch(function(e) {
@@ -615,7 +612,7 @@ async function pumpHands() {
     handsBusy = true;
     try {
       await handsModel.send({ image: src });
-    } catch (e) {}
+    } catch {}
     handsBusy = false;
   }
   requestAnimationFrame(pumpHands);
@@ -1150,16 +1147,12 @@ function resetGame() {
   lvl2BgVideo.currentTime = 0;
   gameBgVideo.pause();
   gameBgVideo.currentTime = 0;
-  startMusic.play().catch(function(e) {});
+  startMusic.play().catch(function() {});
   // Don't seek bgVideo back to 0 here: the seek can briefly drop its
   // readyState below 2, making drawStartScreen paint the #16213e fallback for
   // a frame on new-game. It is looping and muted, so just resume it.
-  bgVideo.play().catch(function(e) {});
+  bgVideo.play().catch(function() {});
   spawnObstacle();
-}
-
-function checkTopFive() {
-  return leaderBoard.length < 5 || score > leaderBoard[leaderBoard.length - 1].score;
 }
 
 function saveScore(name) {
@@ -1188,7 +1181,7 @@ function finishInstructions() {
     spawnObstacle();
     bgVideo.pause();
     gameBgVideo.play();
-    startMusic.play().catch(function(e) {});
+    startMusic.play().catch(function() {});
   } else {
     currentLevel = 2;
     lvl2GraceTimer = 90;
