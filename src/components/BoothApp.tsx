@@ -321,9 +321,11 @@ export function BoothApp() {
       >
         {step === "choose" && (
           <section className="grid h-full w-full grid-cols-2 grid-rows-2">
-            {/* Quarter 1 — Trading Card (Chloe's gold-card art, jumps straight to the form).
-                bg-contain so the tilted cards are never corner-cropped; the side bars are
-                filled with a matching orange gradient so they blend with the artwork. */}
+            {/* Quarter 1 — Trading Card (gold-card art, jumps straight to the form).
+                bg-cover so the tilted cards fill the tile; the side bars are
+                filled with a matching orange gradient so they blend with the artwork.
+                All tile text (Trading Card, Gettysburg themed, Tap to start) is baked
+                into home-bg.png, so there is no CSS overlay to keep in sync. */}
             <button
               type="button"
               onClick={() => setStep("cardSetup")}
@@ -331,45 +333,7 @@ export function BoothApp() {
               style={{
                 backgroundImage: "url('/cardify/home-bg.png')",
               }}
-            >
-              {/* This panel masks the baked-in "CARDIFY BOOTH" wordmark on home-bg.png,
-                  so it must be fully opaque and must fully contain that text box.
-                  It was previously 94% opaque, which let the wordmark ghost through.
-
-                  Geometry: home-bg.png is 1440x1024 and the wordmark occupies
-                  x 496-915, y 365-538 in source pixels (measured by scanning the
-                  art for near-black pixels, not by eye). The tile paints it with
-                  background-size:cover, and a 16:9 kiosk quarter (1.778) is wider
-                  than the art's 1.406 aspect, so the art is width-limited: the
-                  wordmark lands at 34.4%-63.5% of tile width and 31.9%-53.2% of
-                  tile height. The panel spans 32%-66% and 27%-56%, clearing it by
-                  15-26px at 1920x1080. Verified covering at 1366x768, 1920x1080
-                  and 2560x1440.
-
-                  Re-measure if home-bg.png changes. */}
-              <span className="absolute z-10 flex flex-col items-center justify-center rounded-2xl px-6 text-center"
-                style={{
-                  left: "32%",
-                  width: "34%",
-                  top: "27%",
-                  height: "29%",
-                  backgroundColor: "rgb(230,168,55)",
-                }}
-              >
-                <span className="block text-[30px] font-black uppercase leading-[0.9] tracking-tight text-[var(--gc-black)] drop-shadow-[0_2px_10px_rgba(255,244,222,0.85)]">
-                  Trading
-                  <br />
-                  Card
-                </span>
-                <span className="mt-2.5 block text-xs font-black uppercase tracking-[0.2em] text-[var(--gc-black)]/70 drop-shadow-[0_1px_6px_rgba(255,244,222,0.8)]">
-                  Gettysburg themed
-                </span>
-              </span>
-
-              <span className="absolute top-8 left-1/2 z-10 -translate-x-1/2 font-serif text-2xl text-[var(--gc-black)]/85 drop-shadow-[0_1px_8px_rgba(255,244,222,0.9)] transition-transform group-hover:scale-105">
-                Tap to start
-              </span>
-            </button>
+            />
 
             {/* Quarter 2 — Photo Collage: the collage-strip mockup shown whole on a
                 navy that matches the image's own background, so it reads seamlessly.
