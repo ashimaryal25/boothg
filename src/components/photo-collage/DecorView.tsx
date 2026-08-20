@@ -87,7 +87,7 @@ export function DecorView({
         </div>
       )}
 
-      <section className="flex h-full w-full items-center justify-center overflow-hidden px-6 py-4">
+      <section className="flex h-full w-full items-center justify-center overflow-hidden px-6 py-2">
         <button
           type="button"
           className={backBtn}
@@ -112,12 +112,12 @@ export function DecorView({
           </div>
 
           {/* Dashboard */}
-          <div className="flex w-[680px] flex-col gap-3">
-            <h2 className="text-[34px] font-black uppercase tracking-[2px] text-white [text-shadow:0_4px_10px_rgba(0,0,0,0.25)]">
+          <div className="flex w-[680px] flex-col gap-2">
+            <h2 className="text-[30px] font-black uppercase leading-tight tracking-[2px] text-white [text-shadow:0_4px_10px_rgba(0,0,0,0.25)]">
               Customize Your Strip
             </h2>
 
-            <div className="grid grid-cols-2 gap-x-[45px] gap-y-[18px]">
+            <div className="grid grid-cols-2 gap-x-[45px] gap-y-3">
               {/* FRAME COLOR */}
               <div className="flex flex-col items-start">
                 <h3 className={heading}>Frame Color</h3>
@@ -196,7 +196,7 @@ export function DecorView({
                       onPointerMove={onPalettePointerMove}
                       onPointerUp={onPalettePointerUp}
                       onPointerCancel={onPalettePointerUp}
-                      className="flex h-[58px] touch-none select-none items-center justify-center border border-white/40 bg-white/15 text-[24px] transition-transform hover:scale-105 hover:bg-white/25 active:cursor-grabbing"
+                      className="flex h-[50px] touch-none select-none items-center justify-center border border-white/40 bg-white/15 text-[24px] transition-transform hover:scale-105 hover:bg-white/25 active:cursor-grabbing"
                       aria-label={`Drag ${emoji} sticker onto the strip`}
                     >
                       {emoji}
@@ -212,7 +212,7 @@ export function DecorView({
                       onPointerMove={onPalettePointerMove}
                       onPointerUp={onPalettePointerUp}
                       onPointerCancel={onPalettePointerUp}
-                      className="flex h-[58px] touch-none select-none items-center justify-center border border-white/40 bg-white/15 p-1.5 transition-transform hover:scale-105 hover:bg-white/25 active:cursor-grabbing"
+                      className="flex h-[50px] touch-none select-none items-center justify-center border border-white/40 bg-white/15 p-1.5 transition-transform hover:scale-105 hover:bg-white/25 active:cursor-grabbing"
                       aria-label={`Drag ${label} sticker onto the strip`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -220,15 +220,16 @@ export function DecorView({
                     </button>
                   ))}
                 </div>
-                {stickers.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setStickers([])}
-                    className={`mt-4 ${glassBtn}`}
-                  >
-                    Clear stickers
-                  </button>
-                )}
+                {/* Always rendered (hidden until there are stickers) so dropping
+                    the first sticker never grows the panel and nudges the layout. */}
+                <button
+                  type="button"
+                  onClick={() => setStickers([])}
+                  disabled={stickers.length === 0}
+                  className={`mt-3 ${glassBtn} ${stickers.length === 0 ? "invisible" : ""}`}
+                >
+                  Clear stickers
+                </button>
               </div>
 
               {/* STRIPS */}
@@ -274,7 +275,7 @@ export function DecorView({
                     }}
                   >
                     <span
-                      className="h-[74px] w-[26px] rounded-[4px] border border-white/70"
+                      className="h-[64px] w-[26px] rounded-[4px] border border-white/70"
                       style={{ backgroundColor: bgColor }}
                     />
                     <span className="text-[10px] font-bold uppercase tracking-[0.5px] text-white">
@@ -299,7 +300,7 @@ export function DecorView({
                         <img
                           src={f.single.src}
                           alt=""
-                          className="h-[74px] w-[26px] rounded-[4px] border border-white/70 object-cover"
+                          className="h-[64px] w-[26px] rounded-[4px] border border-white/70 object-cover"
                         />
                         <span className="text-center text-[10px] font-bold uppercase leading-tight tracking-[0.5px] text-white">
                           {f.label}
