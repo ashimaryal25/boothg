@@ -243,10 +243,26 @@ function Start-KioskWindow($screen, $profile, $url, $FullscreenMode) {
   Start-Process $chrome -ArgumentList $args
 }
 
+# Self-heal: wipe the profile's GPU/shader caches before every launch. A hard
+# power-cut of the kiosk (the usual way it gets shut down) can corrupt these,
+# after which Chrome finishes starting and then crashes on the first paint - the
+# booth window "won't open" while the mirror (a different profile) still does.
+# The caches are disposable and Chrome rebuilds them, so clearing them each start
+# costs nothing and makes a corrupt cache impossible to inherit.
+function Clear-GpuCache($profile) {
+  foreach ($rel in 'GPUCache','ShaderCache','GrShaderCache','GPUPersistentCache','Default\GPUCache') {
+    $dir = Join-Path $profile $rel
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
+
 # Seed camera/mic permission into both profiles before launching.
 $origin = "http://localhost:$Port"
 Grant-CameraPermission $boothProfile  $origin
 Grant-CameraPermission $mirrorProfile $origin
+
+Clear-GpuCache $boothProfile
+Clear-GpuCache $mirrorProfile
 
 Write-Step "Opening booth UI on $($boothScreen.DeviceName)..."
 Start-KioskWindow $boothScreen $boothProfile $kioskUrl "kiosk"
